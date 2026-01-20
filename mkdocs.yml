@@ -64,5 +64,11 @@ copyright: "Copyright &copy; 2026 Alex Towell"
 nav:
   - Home: index.md
   - Posts:
-      - "DSLs: Composition as Power": post/2026-01-19-dsls-sicp/index.md
+      - "Building Languages to Solve Problems": post/2026-01-19-dsls-sicp/index.md
+      - "compositional.mle: SICP-Inspired Optimization": post/2025-12-17-compositional-mle/index.md
+      - "Rerum: A Pattern Matching and Term Rewriting Library": post/2025-12-16-rerum/index.md
+      - "jsonl-algebra: Production-Grade Relational Algebra for Nested JSON": post/2024-12-jsonl-algebra/index.md
+      - "algebraic.dist: Treating Distributions as First-Class Algebraic Objects in R": post/2024-05-01-algebraic.dist/index.md
+      - "Accumux: Compositional Online Statistical Reductions in C++": post/2024-03-01-accumux/index.md
+      - "How Iterators Give You N+M Instead of N×M": post/2019-11-iterators-composition/index.md
   - About: about.md
