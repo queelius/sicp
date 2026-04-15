@@ -65,11 +65,10 @@ nav:
   - Home: index.md
   - Posts:
       - "Building Languages to Solve Problems": post/2026-01-19-dsls-sicp/index.md
-      - "compositional.mle: SICP-Inspired Optimization": post/2025-12-17-compositional-mle/index.md
-      - "Rerum: A Pattern Matching and Term Rewriting Library": post/2025-12-16-rerum/index.md
+      - "Composable Optimization Strategies": post/2025-12-17-compositional-mle/index.md
+      - "Term Rewriting as Metalinguistic Abstraction": post/2025-12-16-rerum/index.md
       - "chop: When Every Command Returns the Same Kind of Thing": post/2025-07-15-chop/index.md
-      - "jsonl-algebra: Production-Grade Relational Algebra for Nested JSON": post/2024-12-jsonl-algebra/index.md
-      - "algebraic.dist: Treating Distributions as First-Class Algebraic Objects in R": post/2024-05-01-algebraic.dist/index.md
-      - "Accumux: Compositional Online Statistical Reductions in C++": post/2024-03-01-accumux/index.md
+      - "Relational Algebra on the Command Line": post/2024-12-jsonl-algebra/index.md
+      - "Distributions as Algebraic Objects": post/2024-05-01-algebraic.dist/index.md
       - "How Iterators Give You N+M Instead of N×M": post/2019-11-iterators-composition/index.md
   - About: about.md
