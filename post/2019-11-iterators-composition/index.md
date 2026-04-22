@@ -5,6 +5,7 @@ tags: ["c++", "generic-programming", "stepanov", "iterators", "sicp"]
 draft: false
 series: ["sicp"]
 series_weight: 10
+description: "The abstraction barrier that turns a combinatorial problem into a linear one."
 ---
 
 The problem is combinatorial. You have N algorithms (sort, search, find, copy) and M containers (array, list, tree, hash table). The naive approach: implement each algorithm for each container. That's N×M implementations.
@@ -13,7 +14,7 @@ The insight is to **interpose an abstraction layer**.
 
 ## The Iterator Abstraction
 
-Instead of algorithms knowing about containers directly, we define *iterator categories*—capabilities that algorithms require and containers provide:
+Instead of algorithms knowing about containers directly, we define *iterator categories*, capabilities that algorithms require and containers provide:
 
 **Input**: Single-pass read. You can advance (`++`) and dereference (`*`), but once you move forward, you can't go back. Stream-like.
 
@@ -90,7 +91,7 @@ int main() {
 }
 ```
 
-Each `++` consumes a fresh entropy byte from the kernel—you literally cannot iterate twice over the same sequence. This is why the input iterator category exists: some sources are inherently single-pass. Claiming forward iterator capabilities would be a lie.
+Each `++` consumes a fresh entropy byte from the kernel. You literally cannot iterate twice over the same sequence. This is why the input iterator category exists: some sources are inherently single-pass. Claiming forward iterator capabilities would be a lie.
 
 The same pattern applies to network streams, sensor readings, and any source where data is consumed by reading it.
 
@@ -104,10 +105,10 @@ N algorithms + M containers = N+M implementations.
 
 This is Abelson and Sussman's *abstraction barrier* from SICP, applied to C++. The iterator concept creates a clean separation: algorithms above, containers below, a stable interface between.
 
-Stepanov understood that generic programming isn't about making things work with any type—it's about identifying the **minimal requirements** for each algorithm and expressing them precisely. The iterator hierarchy is that precision.
+Stepanov understood that generic programming isn't about making things work with any type. It's about identifying the **minimal requirements** for each algorithm and expressing them precisely. The iterator hierarchy is that precision. Each category says exactly what the algorithm needs, nothing more. An algorithm that only requires input iterators works on vectors, lists, streams, and entropy sources alike, because it never asked for capabilities it didn't use.
 
 Every time you write `std::sort(v.begin(), v.end())`, you're benefiting from this N+M composition.
 
 ---
 
-*The best abstractions don't just reduce code—they reduce the complexity of thought required to reason about systems.*
+*This post is part of a [series on SICP](/series/sicp/), exploring how the ideas from Structure and Interpretation of Computer Programs appear in modern programming practice.*

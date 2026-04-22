@@ -1,5 +1,5 @@
 ---
-title: "algebraic.dist: Treating Distributions as First-Class Algebraic Objects in R"
+title: "Distributions as Algebraic Objects"
 date: 2021-02-01
 draft: false
 tags:
@@ -7,86 +7,86 @@ tags:
   - probability
   - distributions
   - R
-  - functional programming
   - algebra
   - sicp
 categories:
-  - Software Development
   - Statistics
+  - Software Development
 linked_project: [algebraic.dist]
-featured: false
 series: ["sicp"]
 series_weight: 12
+description: "What happens when you treat probability distributions as things you can add, scale, and transform, instead of bags of parameters to pass to dnorm()."
 ---
 
-Most statistical software treats probability distributions as **static parameter sets** you pass to sampling or density functions. `algebraic.dist` takes a different approach: **distributions are algebraic objects** that compose, transform, and combine using standard mathematical operations.
+Most statistical software treats probability distributions as parameter sets. You pass `mean=5, sd=2` to `rnorm()` and get samples back. The distribution itself isn't a thing in the language. It's implicit, spread across function calls.
 
-## The Core Idea
+[algebraic.dist](https://github.com/queelius/algebraic.dist) takes the opposite approach: distributions are first-class objects with algebraic operations defined on them. You can add them, scale them, transform them, and the result is always another distribution object.
 
-Instead of writing:
-```r
-x <- rnorm(1000, mean=5, sd=2)
-y <- rnorm(1000, mean=3, sd=1)
-z <- x + y  # Just numeric vectors
-```
-
-You write:
 ```r
 X <- Normal(mean=5, sd=2)
 Y <- Normal(mean=3, sd=1)
-Z <- X + Y  # A new distribution object!
-sample(Z, 1000)
+Z <- X + Y
 ```
 
-The sum `Z` **knows** it's `Normal(mean=8, sd=sqrt(5))` because the algebra works it out.
+`Z` is `Normal(mean=8, sd=sqrt(5))`. Not a sample. Not an approximation. The algebra works it out: the sum of independent normals is normal, with parameters determined by the summation rules for the family. The object knows its own type and parameters.
 
-## Why This Matters
+## The Algebra
 
-**1. Correctness Through Type Safety**
+The operations follow the mathematical structure of probability theory:
 
-When you add two normal distributions numerically, you get samples from the sum. But you lose the **distributional structure**. With `algebraic.dist`, the result is still a distribution object with proper parameters.
+**Addition.** If \(X\) and \(Y\) are independent, their sum \(X + Y\) has a distribution determined by convolution. For normal distributions, this is closed: \(N(\mu_1, \sigma_1^2) + N(\mu_2, \sigma_2^2) = N(\mu_1+\mu_2, \sigma_1^2+\sigma_2^2)\). The package knows which families are closed under addition and computes exact parameters when they are.
 
-**2. Symbolic Computation Before Sampling**
+**Scalar multiplication.** Scaling a distribution scales its parameters: \(cX\) where \(X \sim N(\mu, \sigma^2)\) gives \(N(c\mu, c^2\sigma^2)\).
 
-You can build complex distributional expressions and simplify them algebraically before ever drawing a sample:
+**Mixtures.** A weighted combination of distributions produces a mixture model:
+
 ```r
-portfolio <- 0.6*StockA + 0.4*StockB
-risk <- sd(portfolio)  # Computed symbolically
+M <- 0.3 * Normal(0, 1) + 0.7 * Normal(5, 2)
 ```
 
-**3. Monte Carlo Without the Monte Carlo**
+This is a proper mixture distribution. You can sample from it, compute its density, find its moments. The weights must sum to 1, and the package enforces this.
 
-For distributions with known closed-form algebra (normal, exponential, certain mixtures), you don't need simulation—you just compute the exact answer.
+**Transformation.** Applying a function to a distribution produces a transformed distribution:
 
-## Compositional Statistics
+```r
+L <- exp(Normal(0, 1))  # Lognormal
+```
 
-This is **functional programming for probability theory**. Distributions become composable building blocks:
+When the transformation has a known closed form (exp of normal is lognormal), the package uses it. Otherwise, it falls back to Monte Carlo.
 
-- **Mixture models**: `0.3*Normal(0,1) + 0.7*Normal(5,2)`
-- **Transformed distributions**: `exp(Normal(0,1))` is lognormal
-- **Conditional distributions**: `X | (X > 0)` for truncation
+## Symbolic Before Numeric
 
-## Connection to My Research
+The key design decision: defer sampling as long as possible. When you write `X + Y`, the package doesn't draw samples and add them. It computes the resulting distribution symbolically. Sampling happens only when you explicitly ask for it.
 
-This package embodies a core theme in my work: **computation should mirror mathematical structure**.
+This means you can build complex distributional expressions, simplify them algebraically, and only pay the Monte Carlo cost at the end, if you need it at all. For families with closed-form algebra (normal, exponential, gamma), you never need simulation. The exact answer is computable.
 
-Just as my oblivious computing research uses type theory to enforce privacy invariants, `algebraic.dist` uses algebraic types to enforce **distributional invariants**. The algebra tells you what operations are valid and what the results mean.
+```r
+portfolio <- 0.6 * StockA + 0.4 * StockB
+risk <- sd(portfolio)  # Computed from parameters, not samples
+```
 
-**Related projects**:
-- **algebraic.mle**: Maximum likelihood estimation with algebraic specification
-- **numerical.mle**: Numerical optimization for MLE when closed forms don't exist
-- **likelihood.model**: Likelihood-based inference with compositional model building
+This is the same lazy evaluation principle from SICP Chapter 3.5: separate the description of a computation from its execution. A distribution expression is a description. Sampling is execution.
 
-## Technical Details
+## The SICP Connection
 
-- **Language**: R
-- **Type system**: S3 classes with method dispatch for operations
-- **Closed-form operations**: Normal, exponential, gamma families
-- **Fallback**: Monte Carlo for complex compositions
-- **Repository**: [github.com/queelius/algebraic.dist](https://github.com/queelius/algebraic.dist)
+SICP's core lesson about data abstraction: represent things by what operations they support, not by how they're stored. A rational number is something you can add, multiply, and compare, not necessarily a pair of integers.
 
-## The Bigger Picture
+Similarly, a distribution is something you can sample, compute density, find moments, add to other distributions, and transform. The representation (parameters, density function, CDF) is an implementation detail. The algebra is the interface.
 
-Most statistical software is **imperative**: you tell the computer what to do step-by-step. `algebraic.dist` is **declarative**: you describe the distributional relationships, and the computer figures out what to compute.
+The closure property matters here too. Adding two distributions gives a distribution. Scaling a distribution gives a distribution. The operations are closed over the type. This means you can compose operations freely:
 
-This mirrors the Unix philosophy: small composable pieces that do one thing well. Here, the "one thing" is: **preserve distributional structure through transformations**.
+```r
+result <- exp(0.5 * Normal(0, 1) + 0.5 * Normal(2, 1))
+```
+
+Each sub-expression is a well-typed distribution object. No intermediate sampling, no loss of structure.
+
+## Relationship to Likelihood Estimation
+
+This package is one piece of a larger project. [algebraic.mle](https://github.com/queelius/algebraic.mle) uses the same algebraic approach for likelihood functions: likelihood objects compose under multiplication (they form a monoid), and the package preserves this structure through the estimation process. [compositional.mle](/post/2025-12-17-compositional-mle/) handles the optimization side, where solvers themselves compose.
+
+The common thread: find the algebra that the problem domain already has, then build software that respects it. Distributions have an algebra. Likelihoods have an algebra. Solvers have an algebra. The software should mirror the math.
+
+---
+
+*This post is part of a [series on SICP](/series/sicp/), exploring how the ideas from Structure and Interpretation of Computer Programs appear in modern programming practice.*

@@ -1,22 +1,22 @@
 ---
-title: "compositional.mle: SICP-Inspired Optimization"
+title: "Composable Optimization Strategies"
 date: 2025-12-17
 draft: false
-tags: ["r-package", "statistics", "mle", "optimization", "sicp", "functional-programming", "dsl", "api-design"]
-categories: ["programming", "statistics", "projects"]
+tags: ["r-package", "statistics", "mle", "optimization", "sicp", "functional-programming", "api-design"]
+categories: ["programming", "statistics"]
 linked_project: [algebraic.mle]
 description: "An R package where solvers are first-class functions that compose through chaining, racing, and restarts."
 series: ["sicp"]
 series_weight: 20
 ---
 
-I've recently updated [compositional.mle](https://github.com/queelius/compositional.mle), an R package for maximum likelihood estimation that takes seriously the idea that **optimization strategies should compose**.
+[compositional.mle](https://github.com/queelius/compositional.mle) is an R package for maximum likelihood estimation where optimization strategies compose.
 
-## The Core Insight
+## The Problem
 
 Most optimization libraries treat solvers as monolithic procedures: you call `optim()`, pass some options, and hope for the best. If you want to try multiple methods, you write loops. If you want coarse-to-fine optimization, you manually wire the output of one solver to the input of another.
 
-`compositional.mle` takes a different approach, inspired by SICP's treatment of procedures as first-class citizens. The package provides:
+The package takes a different approach, inspired by SICP's treatment of procedures as first-class citizens:
 
 1. **Primitive solvers** - `gradient_ascent()`, `newton_raphson()`, `bfgs()`, `nelder_mead()`
 2. **Composition operators** - `%>>%` (sequential chaining), `%|%` (parallel racing), `with_restarts()`
@@ -95,14 +95,8 @@ confint(result)
 coef(result)
 ```
 
-## Try It
+The design generalizes beyond statistics. Any domain with multiple solution strategies can benefit from composable primitives with closure under composition. The question is always the same: what are your primitives, and how should they combine?
 
-Install from GitHub:
+---
 
-```r
-devtools::install_github("queelius/compositional.mle")
-```
-
-Documentation at [queelius.github.io/compositional.mle](https://queelius.github.io/compositional.mle/).
-
-The design philosophy here extends beyond statistics. Any domain with multiple solution strategies can benefit from composable primitives with closure under composition. The question is always: what are your primitives, and how should they combine?
+*This post is part of a [series on SICP](/series/sicp/), exploring how the ideas from Structure and Interpretation of Computer Programs appear in modern programming practice.*

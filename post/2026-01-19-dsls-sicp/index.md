@@ -16,11 +16,11 @@ series_weight: 5
 description: "When a problem is complex enough, the solution is often to build a language for that problem. SICP's most powerful idea."
 ---
 
-Chapter 4 of *Structure and Interpretation of Computer Programs* begins with one of the most profound insights in all of programming: *the most powerful technique for controlling complexity is metalinguistic abstraction*—the establishment of new languages.
+Chapter 4 of *Structure and Interpretation of Computer Programs* begins with one of the most profound insights in all of programming: *the most powerful technique for controlling complexity is metalinguistic abstraction*, the establishment of new languages.
 
 Not libraries. Not frameworks. *Languages*.
 
-When you've abstracted enough of a problem domain into primitives, combination rules, and naming mechanisms, you haven't just written code—you've created a new way of thinking about the problem. The domain becomes expressible. And once something is expressible, it becomes manipulable, debuggable, and shareable.
+When you've abstracted enough of a problem domain into primitives, combination rules, and naming mechanisms, you haven't just written code. You've created a new way of thinking about the problem. The domain becomes expressible. And once something is expressible, it becomes manipulable, debuggable, and shareable.
 
 ## What Is Metalinguistic Abstraction?
 
@@ -32,9 +32,10 @@ Consider the difference:
 
 **Language approach**: Write `SELECT * FROM users WHERE age > 21`
 
-SQL isn't a library. It's a language—with primitives (tables, columns), means of combination (joins, unions, subqueries), and means of abstraction (views, CTEs). These three elements—primitives, combination, abstraction—are SICP's fundamental criteria for any language, and they're what separates a DSL from a mere API.
+SQL isn't a library. It's a language, with primitives (tables, columns), means of combination (joins, unions, subqueries), and means of abstraction (views, CTEs). These three elements (primitives, combination, abstraction) are SICP's fundamental criteria for any language, and they're what separates a DSL from a mere API.
 
-Other examples abound:
+Other examples:
+
 - **Regular expressions**: primitives (characters, character classes), combination (concatenation, alternation), abstraction (groups, backreferences)
 - **Make**: primitives (targets, prerequisites), combination (dependency chains), abstraction (pattern rules, variables)
 - **CSS selectors**: primitives (elements, classes, IDs), combination (descendant, child, sibling), abstraction (custom properties, mixins in preprocessors)
@@ -52,22 +53,25 @@ SICP identifies three necessary components for any language:
 When designing a DSL, these questions guide everything. Get them wrong and you have a clunky API. Get them right and the domain becomes *thinkable* in your language.
 
 Consider an expression language for symbolic math:
+
 - **Primitives**: numbers, symbols, operators
 - **Combination**: function application `(+ x 1)`, nested expressions `(* (+ x 1) 2)`
 - **Abstraction**: named rules, rulesets, engines
 
 Or a query language for JSON documents:
+
 - **Primitives**: field access, array indexing, literals
 - **Combination**: boolean operators, path composition
 - **Abstraction**: named queries, parameterized patterns
 
 ## The Closure Property
 
-Beyond the three requirements, SICP emphasizes a crucial design principle: the **closure property**. This isn't about closures in the functional programming sense—it's about algebraic closure: *the result of combining things should be the same kind of thing*.
+Beyond the three requirements, SICP emphasizes a crucial design principle: the **closure property**. This isn't about closures in the functional programming sense. It's about algebraic closure: *the result of combining things should be the same kind of thing*.
 
 In Scheme, combining procedures yields a procedure. You can pass it, return it, and combine it again without special cases. This enables arbitrary composition.
 
 In a well-designed DSL:
+
 - Combining queries yields a query
 - Combining transformations yields a transformation
 - Combining rules yields a ruleset
@@ -76,7 +80,7 @@ When closure holds, your language has compositional depth. Users can build arbit
 
 ## DSLs in My Projects
 
-Several projects in this codebase embody these principles:
+Several of my projects embody these principles:
 
 ### Rerum: Rules as Data
 
@@ -87,7 +91,7 @@ Several projects in this codebase embody these principles:
 @mul-one[100]:  (* ?x 1) => :x
 ```
 
-Rules are data—loadable, combinable, inspectable. Engines compose:
+Rules are data: loadable, combinable, inspectable. Engines compose:
 
 ```python
 normalize = expand >> simplify  # Sequence
@@ -98,66 +102,60 @@ Combining engines yields an engine. Closure holds.
 
 ### jsonl-algebra: Relational Algebra for JSON
 
-[jsonl-algebra](/post/2024-12-jsonl-algebra/) lifts relational algebra concepts to nested JSON:
+[jsonl-algebra](/post/2024-12-jsonl-algebra/) implements relational algebra as Unix pipeline stages:
 
 ```bash
-ja 'select(name, age) | where(.age > 21) | sort(name)' data.jsonl
+ja join users.jsonl orders.jsonl --on user.id=customer_id \
+  | ja select 'amount > 100' \
+  | ja groupby user.name --agg sum:amount
 ```
 
-Each operation takes a relation and returns a relation. Pipes compose operations. The Unix philosophy meets relational algebra, and closure means you can chain operations arbitrarily.
+Each operation takes a relation and returns a relation. Pipes compose operations. Closure means you can chain operations without limit.
 
-### Accumux: Compositional Statistics
+### compositional.mle: Composable Solvers
 
-[Accumux](/post/2024-03-01-accumux/) treats running statistics as composable monoids:
+[compositional.mle](/post/2025-12-17-compositional-mle/) treats optimization solvers as first-class composable objects:
 
-```python
-stats = count() & mean("x") & variance("x")
-result = fold(stats, data_stream)
+```r
+strategy <- grid_search(lower, upper, n=5) %>>%
+  gradient_ascent(max_iter=50) %>>%
+  newton_raphson(max_iter=20)
 ```
 
-Combining accumulators yields an accumulator. Parallel streams can be folded independently and merged—the monoid laws guarantee correctness.
+Combining solvers yields a solver. The `%>>%` operator sequences them; `%|%` races them in parallel. Either way, the result has the same interface as the inputs.
 
-### dotsuite/JAF: Path Expressions over Documents
+### chop: Image Pipelines as JSON
 
-The JAF path expression language provides boolean algebra over document structure:
-
-```
-.metadata.author & (.status == "published" | .featured)
-```
-
-Combining predicates yields a predicate. The algebra is closed.
+[chop](/post/2025-07-15-chop/) forces every image command through a single type: `PipelineState -> PipelineState`. The pipeline is JSON, not pixels. Composition is free because the output of any command is valid input to any other.
 
 ## When to Build a DSL
 
-Not every problem needs a language. Here are signs you might need one:
+Not every problem needs a language. Signs you might need one:
 
-**You should consider a DSL when:**
 - The same structural patterns keep appearing across your code
 - Domain experts need to express logic without writing code
 - Configuration has grown complex enough to need validation and tooling
 - You want transformations to be inspectable, serializable, or version-controlled
 
-**You probably don't need a DSL when:**
+Signs you don't:
+
 - It's a one-off script with no reuse
-- Simple CRUD operations suffice
 - The domain doesn't have clear compositional structure
 - A configuration file would be simpler
 
-The litmus test: if you find yourself building a recursive interpreter by accident—parsing strings, handling nested cases, managing state—you're already building a language. You might as well do it intentionally.
+The litmus test: if you find yourself building a recursive interpreter by accident (parsing strings, handling nested cases, managing state) you're already building a language. You might as well do it intentionally.
 
 ## The Payoff
 
-The real benefit of metalinguistic abstraction isn't just cleaner code. It's that the problem domain becomes *thinkable*.
+The real benefit of metalinguistic abstraction isn't cleaner code. It's that the problem domain becomes *thinkable*.
 
 When you have a language for expressing transformations, you can reason about transformations. You can ask: what happens if I apply this rule before that one? What's the minimal set of rules that covers this domain? Are these two rulesets equivalent?
 
 When you have a language for expressing queries, you can optimize queries, explain query plans, and catch errors at parse time rather than runtime.
 
-When you have a language for expressing configuration, you can validate configurations, diff configurations, and generate configurations from higher-level specifications.
-
 The language makes the domain explicit. And explicit domains are controllable domains.
 
-This is why SICP puts metalinguistic abstraction at the pinnacle of the book. Not because it's technically harder than everything else—but because it's the technique that makes everything else possible.
+This is why SICP puts metalinguistic abstraction at the pinnacle of the book. Not because it's technically harder than everything else, but because it's the technique that makes everything else possible.
 
 ---
 

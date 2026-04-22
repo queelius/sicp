@@ -1,5 +1,5 @@
 ---
-title: "Rerum: A Pattern Matching and Term Rewriting Library"
+title: "Term Rewriting as Metalinguistic Abstraction"
 date: 2025-12-16T06:00:00Z
 draft: false
 tags:
@@ -8,49 +8,32 @@ tags:
   - "pattern-matching"
   - "dsl"
   - "python"
-  - "computer-algebra"
-  - "functional-programming"
   - "sicp"
 series: ["sicp"]
 series_weight: 25
 categories:
   - "Programming Languages"
-  - "Developer Tools"
-linked_project: [rerum, symlik, xtk, jsl]
-description: "Introducing rerum - a Python library for symbolic computation with a readable DSL, powerful pattern matching, and a security-conscious architecture that separates rules from computation."
+linked_project: [rerum]
+description: "Rules are data. Engines compose. A pattern-matching library where the transformation logic is inspectable, serializable, and safe."
 ---
 
-**Rerum** (Rewriting Expressions via Rules Using Morphisms) is a Python library I've been developing for pattern matching and term rewriting. It's designed to make symbolic computation accessible through a readable DSL while maintaining a security-conscious architecture.
+When a problem domain involves transforming structured expressions, you have two choices. You can write recursive traversals by hand, matching cases and rebuilding trees. Or you can build a language for expressing transformations and let the engine do the traversal.
 
-## The Problem with Symbolic Computation
+The first approach works fine until you have thirty rules and need to change the traversal strategy. The second approach is what SICP Chapter 4 calls metalinguistic abstraction: building a language suited to the problem.
 
-Traditional symbolic math systems often have two problems: either they're monolithic (like Mathematica) with everything built-in, or they require writing complex recursive traversals every time you want to transform an expression. What I wanted was something in between: a simple, extensible system where transformation rules are *data* that can be loaded, combined, and reasoned about.
+[Rerum](https://github.com/queelius/rerum) is a Python library for pattern matching and term rewriting. The core idea: transformation rules are data, not code. You write them in a DSL, load them from files, combine them with composition operators. The engine applies them.
 
-## The SICP Connection
+## The Rule DSL
 
-This design reflects a core insight from *Structure and Interpretation of Computer Programs*: when a problem domain is complex enough, the solution is often to build a language for that domain. Rerum's rule DSL doesn't just simplify symbolic computation—it makes the transformation logic inspectable, composable, and safe.
-
-The engine composition operators (`>>` for sequencing, `|` for union) ensure **closure**: combining engines yields an engine. This is the same principle that makes Scheme's procedures powerful—you can pass them, return them, and combine them without special cases. In rerum, transformation strategies are first-class citizens.
-
-## A Readable DSL
-
-At the heart of rerum is a domain-specific language for defining rewrite rules:
+A rewrite rule has a pattern (what to match) and a skeleton (what to replace it with):
 
 ```
-# Algebraic simplification
 @add-zero[100] "x + 0 = x": (+ ?x 0) => :x
 @mul-one[100]:  (* ?x 1) => :x
 @mul-zero[100]: (* ?x 0) => 0
 ```
 
-Each rule has:
-- **A name**: `@add-zero` for debugging and tracing
-- **Optional priority**: `[100]` determines firing order when multiple rules match
-- **Optional description**: Human-readable explanation
-- **A pattern**: `(+ ?x 0)` matches addition with zero
-- **A skeleton**: `:x` is the replacement
-
-The pattern syntax is expressive:
+Each rule has a name (`@add-zero`) for tracing, an optional priority (`[100]`) for conflict resolution, and an optional description. The pattern syntax uses `?x` to bind variables and `:x` to reference them in the skeleton:
 
 | Syntax | Meaning |
 |--------|---------|
@@ -58,11 +41,13 @@ The pattern syntax is expressive:
 | `?x:const` | Match only numbers |
 | `?x:var` | Match only symbols |
 | `?x:free(v)` | Match expressions not containing v |
-| `?x...` | Variadic - capture remaining arguments |
+| `?x...` | Variadic, capture remaining arguments |
 
-## Symbolic Differentiation in 15 Lines
+This is a small language. It has primitives (patterns, skeletons), means of combination (rules, rulesets), and means of abstraction (named rules, engine composition). Those are SICP's three requirements for a language.
 
-Here's a calculus ruleset that computes symbolic derivatives:
+## Symbolic Differentiation
+
+Here's what the DSL looks like for a real problem. Fifteen rules that compute symbolic derivatives:
 
 ```
 [basic-derivatives]
@@ -80,72 +65,40 @@ Here's a calculus ruleset that computes symbolic derivatives:
 @dd-cos: (dd (cos ?f) ?v:var) => (* (- (sin :f)) (dd :f :v))
 ```
 
-With these rules loaded:
-
 ```python
 from rerum import RuleEngine, E
 
 engine = RuleEngine.from_file("calculus.rules")
-
-# d/dx(x^2) = 2x
 engine(E("(dd (^ x 2) x)"))  # => (* 2 (* (^ x 1) 1))
 ```
 
-The result needs simplification (another ruleset), but the differentiation itself is completely declarative.
+The result needs simplification (another ruleset handles that), but the differentiation itself is entirely declarative. Each rule is the chain rule, product rule, or power rule stated once. The engine handles traversal and substitution.
 
-## The Security Model: Rules vs. Preludes
+## Rules vs. Code: The Security Boundary
 
-A key architectural decision in rerum is the separation between **rules** (untrusted, serializable) and **preludes** (trusted Python code). Rules define structural transformations; they can reference operations via the `(! op args...)` compute form, but those operations must be explicitly provided by the host.
+A key architectural decision: rules can reference operations but can't execute arbitrary code. The `(! op args...)` compute form invokes operations that the host explicitly provides through a prelude:
 
 ```python
 from rerum import RuleEngine, ARITHMETIC_PRELUDE
 
 engine = (RuleEngine()
-    .with_prelude(ARITHMETIC_PRELUDE)  # Enables +, -, *, /, ^
+    .with_prelude(ARITHMETIC_PRELUDE)
     .load_dsl('''
         @fold-add: (+ ?a ?b) => (! + :a :b)
                    when (! and (! const? :a) (! const? :b))
     '''))
 
 engine(E("(+ 1 2)"))  # => 3 (computed by prelude)
-engine(E("(+ x 2)"))  # => (+ x 2) (no change - x isn't const)
+engine(E("(+ x 2)"))  # => (+ x 2) (no change, x isn't const)
 ```
 
-This means you can safely load rules from untrusted sources. They can only invoke operations you've explicitly allowed. No arbitrary code execution.
+This means you can load rules from untrusted sources safely. A rule file can only invoke operations you've explicitly allowed. No `eval`, no `exec`, no filesystem access. The rule language is deliberately not Turing-complete in its compute form.
 
-## Conditional Guards
-
-Rules can have guards - conditions that must be satisfied for the rule to fire:
-
-```
-@abs-pos: (abs ?x) => :x when (! > :x 0)
-@abs-neg: (abs ?x) => (! - 0 :x) when (! < :x 0)
-@abs-zero: (abs ?x) => 0 when (! = :x 0)
-```
-
-Guards use the same `(! ...)` compute syntax as skeletons, with access to predicates like `const?`, `var?`, `list?`, and comparison operators.
-
-## Rewriting Strategies
-
-Different problems need different traversal strategies:
-
-```python
-# exhaustive (default): Apply rules until no more apply
-result = engine(expr, strategy="exhaustive")
-
-# once: Apply at most one rule anywhere
-result = engine(expr, strategy="once")
-
-# bottomup: Simplify children before parents
-result = engine(expr, strategy="bottomup")
-
-# topdown: Try parent before children
-result = engine(expr, strategy="topdown")
-```
+This separation between untrusted transformation logic (rules) and trusted computation (preludes) is worth the design effort. Most symbolic systems don't make this distinction, which means either rules can do anything (unsafe) or rules can't compute at all (too restrictive).
 
 ## Engine Composition
 
-Engines can be combined in various ways:
+Engines combine with two operators:
 
 ```python
 expand = RuleEngine.from_dsl("@square: (square ?x) => (* :x :x)")
@@ -155,66 +108,18 @@ simplify = RuleEngine.from_file("algebra.rules")
 normalize = expand >> simplify
 normalize(E("(square 3)"))  # => 9
 
-# Union: combine all rules
+# Union: combine all rules into one engine
 combined = algebra | calculus
 ```
 
-## Interactive REPL
+The closure property holds: combining engines yields an engine. `>>` is associative. This means you can build complex transformation pipelines from simple, testable pieces.
 
-The CLI includes an interactive mode for exploration:
-
-```bash
-$ rerum
-rerum> @add-zero: (+ ?x 0) => :x
-Added 1 rule(s)
-rerum> (+ y 0)
-y
-rerum> :load examples/calculus.rules
-Loaded 12 rule(s)
-rerum> :trace on
-rerum> (dd (^ x 3) x)
-=> (* 3 (* (^ x 2) 1))
-Trace: dd-power
-```
-
-Scripts can be run directly or piped:
-
-```bash
-$ rerum calc.rerum
-$ echo "(+ 1 2)" | rerum -r algebra.rules -p full -q
-3
-```
-
-## Connection to Other Projects
-
-Rerum is part of a family of related projects:
-
-- **[xtk](/projects/xtk/)** - Expression Toolkit with MCP server integration for Claude Code
-- **[symlik](/projects/symlik/)** - Symbolic likelihood models using term rewriting for automatic differentiation of statistical models
-- **[jsl](/projects/jsl/)** - A network-native language where code is JSON, using similar s-expression structure
-
-The common thread is treating symbolic expressions as first-class citizens that can be transformed, serialized, and reasoned about programmatically.
-
-## Getting Started
-
-```bash
-pip install rerum
-```
-
-```python
-from rerum import RuleEngine, E
-
-engine = RuleEngine.from_dsl('''
-    @add-zero: (+ ?x 0) => :x
-    @mul-one: (* ?x 1) => :x
-    @mul-zero: (* ?x 0) => 0
-''')
-
-print(engine(E("(* (+ x 0) 0)")))  # => 0
-```
-
-The full documentation is at the [GitHub repository](https://github.com/queelius/rerum). Check out the `examples/` directory for complete rulesets covering algebra, calculus, and number theory.
+Different problems also need different traversal strategies. `exhaustive` applies rules until fixpoint. `bottomup` simplifies children before parents. `topdown` tries the root first. `once` applies at most one rule. The strategy is separate from the rules, which means the same ruleset can be applied in different ways depending on the problem.
 
 ## Why "Rerum"?
 
-The name comes from the Latin phrase *"rerum natura"* (the nature of things) - Lucretius's famous work on atomic theory and natural philosophy. It felt fitting for a library about transforming the fundamental structure of expressions.
+The name comes from Lucretius's *De Rerum Natura* ("On the Nature of Things"), a poem about how complex phenomena arise from simple atomic transformations. That's the idea here too: complex symbolic computations as compositions of simple rewrite rules.
+
+---
+
+*This post is part of a [series on SICP](/series/sicp/), exploring how the ideas from Structure and Interpretation of Computer Programs appear in modern programming practice.*
